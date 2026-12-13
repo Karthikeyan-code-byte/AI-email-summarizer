@@ -16,8 +16,6 @@ This project runs **completely on your local machine**, ensuring your email cont
 - 📅 Select email time range
   - Today's Emails
   - Last 7 Days
-  - Last 30 Days
-  - All Emails
 - 🤖 AI-powered email summarization using Ollama
 - ⭐ Automatic priority detection
   - High
