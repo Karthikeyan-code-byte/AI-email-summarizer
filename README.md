@@ -2,7 +2,7 @@
 
 # 🤖 AI Email Assistant
 
-An AI-powered Gmail automation tool built with **Python**, **Gmail API**, and **Ollama (Qwen 2.5)** that automatically reads emails, generates intelligent summaries, identifies deadlines, detects priorities, categorizes emails, and creates daily reports.
+An AI-powered Gmail automation tool built with **Python**, **Gmail API**, and **Ollama (Qwen 3.5:4b)** that automatically reads emails, generates intelligent summaries, identifies deadlines, detects priorities, categorizes emails, and creates daily reports.
 
 This project runs **completely on your local machine**, ensuring your email content remains private.
 
@@ -37,7 +37,7 @@ This project runs **completely on your local machine**, ensuring your email cont
 - Gmail API
 - Google OAuth 2.0
 - Ollama
-- Qwen 2.5 (Local LLM)
+- Qwen 3.5:4b (Local LLM)
 - Google API Python Client
 
 ---
@@ -87,7 +87,7 @@ https://ollama.com
 ### 4. Download the AI Model
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen3.5:4b
 ```
 
 ---
