@@ -64,36 +64,51 @@ cd AI-email-summarizer
 
 2. Install Python Dependencies
 If using requirements.txt:
+
 pip install -r requirements.txt
+
 Or install the required packages directly:
+
 pip install ollama google-api-python-client google-auth-httplib2 google-auth-oauthlib
 
-3. Install Ollama
+4. Install Ollama
 Download and install Ollama from:
 https://ollama.com
 
-4. Download the AI Model & Configure Context Length
+5. Download the AI Model & Configure Context Length
 Pull the local model:
 ollama pull qwen3.5:4b
+
 Open Ollama Settings and set Context length to 16k (or 32k depending on available VRAM—16384 keeps qwen3.5:4b 100% on a 6 GB GPU without CPU spillover).
 If the model was already loaded with an older context setting, unload it so the new setting applies:
+
 ollama stop qwen3.5:4b
 
-5. Configure Gmail API
+6. Configure Gmail API
 Go to Google Cloud Console and create a new project.
+
 Enable the Gmail API under APIs & Services → Library.
+
 Configure the OAuth consent screen (add your Gmail address as a Test User if in Testing mode).
+
 Go to Credentials → Create Credentials → OAuth client ID and choose Desktop app.
+
 Download the JSON credentials file, rename it to credentials.json, and place it in the project folder alongside summarize.py.
 
-6. Configure Telegram Bot (Optional, for Automatic Delivery)
+7. Configure Telegram Bot (Optional, for Automatic Delivery)
+
 Open Telegram, message @BotFather, run /newbot, and copy your Bot Token.
+
 Open a chat with your newly created bot and send /start (or any message).
+
 Retrieve your numeric chat_id using https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates or @userinfobot.
+
 Set environment variables before running the script:
+
 PowerShell:
 $env:TELEGRAM_BOT_TOKEN = "your_bot_token_here"
 $env:TELEGRAM_CHAT_ID = "your_chat_id_here"
+
 Command Prompt (cmd):
 set TELEGRAM_BOT_TOKEN=your_bot_token_here
 set TELEGRAM_CHAT_ID=your_chat_id_here
@@ -101,6 +116,7 @@ set TELEGRAM_CHAT_ID=your_chat_id_here
 
 ▶ Running the Project
 From the project folder:
+
 PowerShell:
 py -u .\summarize.py
 Command Prompt / Terminal:
@@ -109,6 +125,7 @@ python summarize.py
 On the first run, a browser window will open for Google OAuth sign-in and save token.json locally for future runs.
 Interactive Chat Commands After Summary
 Ask any follow-up question about the fetched emails, deadlines, or links (mentioning email <number> automatically injects that email's full text and links into your query)
+
 /text <number> — view full raw text of email #<number>
 /links <number> — view all extracted links for email #<number>
 /images <number> — download attached images from email #<number> into downloads/
