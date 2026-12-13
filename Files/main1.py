@@ -5,89 +5,120 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
-SCOPES = ['https://www.googleapis.com/auth/gmail.readonly']
+SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+MODEL_NAME = "qwen3.5:4b"
+
 
 def get_gmail_service():
     creds = None
-    if os.path.exists('token.json'):
-        creds = Credentials.from_authorized_user_file('token.json', SCOPES)
+    if os.path.exists("token.json"):
+        creds = Credentials.from_authorized_user_file("token.json", SCOPES)
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            flow = InstalledAppFlow.from_client_secrets_file('credentials.json', SCOPES)
+            flow = InstalledAppFlow.from_client_secrets_file("credentials.json", SCOPES)
             creds = flow.run_local_server(port=0)
-        with open('token.json', 'w') as token:
+        with open("token.json", "w") as token:
             token.write(creds.to_json())
-    return build('gmail', 'v1', credentials=creds)
+    return build("gmail", "v1", credentials=creds)
 
-def fetch_all_emails(service, max_results=20):
-    # 'in:anywhere' forces search across Inbox, Sent, Read, Unread, Promotions, Spam, and Trash
-    # includeSpamTrash=True ensures Spam/Trash items aren't filtered out by the API
-    results = service.users().messages().list(
-        userId='me', 
-        q='in:anywhere', 
-        includeSpamTrash=True, 
-        maxResults=max_results
-    ).execute()
-    
-    messages = results.get('messages', [])
 
+def fetch_emails_in_batches(service, max_results=12, batch_size=6, snippet_chars=180):
+    results = (
+        service.users()
+        .messages()
+        .list(
+            userId="me",
+            q="in:anywhere",
+            includeSpamTrash=True,
+            maxResults=max_results,
+        )
+        .execute()
+    )
+
+    messages = results.get("messages", [])
     if not messages:
-        return None
+        return []
 
-    email_data = []
-    print(f"Fetched {len(messages)} total email(s) across all categories (Inboxes, Spam, Promotions, etc.)...\n")
+    print(f"Fetched {len(messages)} message ID(s). Reading metadata in batches of {batch_size}...\n")
 
-    for idx, msg in enumerate(messages, 1):
-        msg_detail = service.users().messages().get(userId='me', id=msg['id'], format='full').execute()
-        headers = msg_detail['payload']['headers']
+    parsed_emails = []
+    for start in range(0, len(messages), batch_size):
+        batch = messages[start : start + batch_size]
+        for msg in batch:
+            msg_detail = (
+                service.users()
+                .messages()
+                .get(
+                    userId="me",
+                    id=msg["id"],
+                    format="metadata",
+                    metadataHeaders=["Subject", "From"],
+                )
+                .execute()
+            )
+            headers = msg_detail.get("payload", {}).get("headers", [])
+            subject = next((h["value"] for h in headers if h["name"] == "Subject"), "No Subject")
+            sender = next((h["value"] for h in headers if h["name"] == "From"), "Unknown Sender")
+            snippet = " ".join(msg_detail.get("snippet", "").split())[:snippet_chars]
+            labels_str = ", ".join(msg_detail.get("labelIds", []))
 
-        subject = next((h['value'] for h in headers if h['name'] == 'Subject'), 'No Subject')
-        sender = next((h['value'] for h in headers if h['name'] == 'From'), 'Unknown Sender')
-        snippet = msg_detail.get('snippet', '')
-        
-        # Capture internal Gmail labels (e.g., SPAM, CATEGORY_PROMOTIONS, UNREAD)
-        label_ids = msg_detail.get('labelIds', [])
-        labels_str = ", ".join(label_ids)
+            parsed_emails.append(
+                f"FROM: {sender}\nSUBJECT: {subject}\nLABELS: {labels_str}\nSNIPPET: {snippet}"
+            )
 
-        email_data.append(f"[{idx}] FROM: {sender}\nSUBJECT: {subject}\nLABELS: {labels_str}\nCONTENT: {snippet}\n---")
+    return [
+        "\n---\n".join(parsed_emails[i : i + batch_size])
+        for i in range(0, len(parsed_emails), batch_size)
+    ]
 
-    return "\n".join(email_data)
 
-def generate_summary(email_text):
-    if not email_text:
-        return "No emails retrieved."
+def stream_batch_summary(batch_text, batch_num, total_batches):
+    print(f"\n--- Batch {batch_num}/{total_batches} ({MODEL_NAME}, think=False) ---\n")
 
-    print("Sending emails to Qwen3.5:4b running locally on your RTX 4050...\n")
+    prompt = f"""You are an executive assistant. Summarize the emails below concisely.
 
-    prompt = f"""
-    You are an executive assistant. Below is a collection of emails spanning my entire Gmail account (Read, Unread, Spam, Promotions, Primary).
-    Analyze them and generate a organized terminal report.
+Group into:
+1. Primary & Important Messages (action items, deadlines, personal/work updates)
+2. Promotional & Social Notifications (offers, newsletters, social alerts)
+3. Spam / Junk Flagged Emails (brief summary)
 
-    Structure the summary as follows:
-    1. Primary & Important Messages (Action items, personal/work updates)
-    2. Promotional & Social Notifications (Offers, newsletters, social media)
-    3. Spam / Junk Flagged Emails (Briefly summarize anything moved to spam)
+EMAILS:
+{batch_text}
+"""
 
-    EMAILS DATA:
-    {email_text}
-    """
+    stream = ollama.chat(
+        model=MODEL_NAME,
+        messages=[{"role": "user", "content": prompt}],
+        think=False,
+        stream=True,
+        options={
+            "num_ctx": 4096,
+            "temperature": 0.2,
+        },
+    )
 
-    response = ollama.chat(model='qwen3.5:4b', messages=[
-        {'role': 'user', 'content': prompt}
-    ])
+    full_response = []
+    for chunk in stream:
+        content = chunk.get("message", {}).get("content", "")
+        if content:
+            print(content, end="", flush=True)
+            full_response.append(content)
 
-    return response['message']['content']
+    print("\n")
+    return "".join(full_response)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     service = get_gmail_service()
-    
-    # Adjust max_results as needed (e.g., 20 or 50 emails)
-    raw_emails = fetch_all_emails(service, max_results=20) 
-    summary_report = generate_summary(raw_emails)
+    email_batches = fetch_emails_in_batches(service, max_results=12, batch_size=6, snippet_chars=180)
 
-    print("\n=============================================")
-    print("        COMPLETE INBOX SYSTEM SUMMARY        ")
-    print("=============================================\n")
-    print(summary_report)
+    if not email_batches:
+        print("No emails retrieved.")
+    else:
+        print("=============================================")
+        print("        STREAMED INBOX SYSTEM SUMMARY        ")
+        print("=============================================")
+        for idx, batch_text in enumerate(email_batches, 1):
+            stream_batch_summary(batch_text, idx, len(email_batches))
