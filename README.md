@@ -45,7 +45,7 @@ All email summarization runs **locally via Ollama** so your email contents are n
 
 ## 📂 Project Structure
 
-```text
+
 ai email summarizer/
 │
 ├── summarize.py
