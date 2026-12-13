@@ -105,28 +105,16 @@ Mentioning an email number in a question automatically includes that email's ful
 
 ---
 
-## 🛠 Technologies Used
+## 🛠️ Technologies Used
 
-| Technology | Purpose |
-|---|---|
-| Python 3.11+ | Core application development |
-| Gmail API | Fetching and accessing emails |
-| Google OAuth 2.0 | Secure authentication |
-| Ollama | Running the local LLM |
-| Qwen 3.5 (4B) | Email summarization and follow-up conversations |
-| Telegram Bot API | Sending summaries and reports |
-| Markdown | Report generation |
-
-### Python Libraries
-
-- `ollama`
-- `google-api-python-client`
-- `google-auth`
-- `google-auth-httplib2`
-- `google-auth-oauthlib`
-- `urllib.request` (Python standard library)
-
-**Development environment:** Windows with Python 3.14.
+- **Python 3.11+** (tested with Python 3.14 on Windows)
+- **Gmail API & Google Auth / API Python Client**
+  - `google-auth`
+  - `google-auth-oauthlib`
+  - `google-api-python-client`
+- **Ollama** (`ollama` Python client)
+- **Qwen 3.5:4b** (`qwen3.5:4b`) local model
+- **Telegram Bot API** (via `urllib.request`)
 
 ---
 
@@ -135,30 +123,28 @@ Mentioning an email number in a question automatically includes that email's ful
 ```text
 AI-email-summarizer/
 │
-├── summarize.py              # Main application
-├── credentials.json          # Google OAuth credentials
-├── token.json                # Generated OAuth access token
-├── requirements.txt          # Python dependencies
-├── README.md                 # Project documentation
+├── summarize.py
+├── credentials.json
+├── token.json
+├── requirements.txt
+├── README.md
 │
-├── summaries/                # Generated Markdown reports
+├── summaries/
+│   └── Generated Markdown summary reports
 │
-└── downloads/                # Downloaded email images
+└── downloads/
+    └── Images saved via /images command
 ```
 
 ---
 
-## ⚙️ Installation & Setup
+## ⚙️ Installation
 
 ### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/<your-username>/AI-email-summarizer.git
-```
 
-Navigate to the project directory:
-
-```bash
 cd AI-email-summarizer
 ```
 
@@ -170,7 +156,7 @@ Using `requirements.txt`:
 pip install -r requirements.txt
 ```
 
-Alternatively, install the dependencies manually:
+Alternatively, install the required packages directly:
 
 ```bash
 pip install ollama google-api-python-client google-auth-httplib2 google-auth-oauthlib
@@ -178,79 +164,66 @@ pip install ollama google-api-python-client google-auth-httplib2 google-auth-oau
 
 ### 3. Install Ollama
 
-Download and install Ollama:
+Download and install Ollama from:
 
 https://ollama.com
 
-After installation, download the required model:
+### 4. Download the AI Model
+
+Pull the required local model:
 
 ```bash
 ollama pull qwen3.5:4b
 ```
 
-### 4. Configure Ollama Context Length
+### 5. Configure Context Length
 
-Configure the context length to **16K (16384 tokens)**.
+Open Ollama Settings and set the context length to **16K (16384 tokens)** or 32K depending on available GPU memory.
 
-Depending on available GPU memory, you can also experiment with a 32K context window.
+For a 6 GB GPU, the 16K configuration is intended to keep `qwen3.5:4b` within GPU memory, subject to actual memory usage.
 
-For a 6 GB GPU, the 16K configuration is intended to keep the `qwen3.5:4b` model within available GPU memory, subject to actual memory usage and other running applications.
-
-If the model is already running with an older configuration, stop it before restarting:
+If the model was already loaded with an older context setting, stop it:
 
 ```bash
 ollama stop qwen3.5:4b
 ```
 
-### 5. Configure Gmail API
+### 6. Configure Gmail API
 
-The application uses Google OAuth 2.0 to access Gmail.
-
-Follow these steps:
-
-1. Open the [Google Cloud Console](https://console.cloud.google.com/).
-2. Create a new Google Cloud project.
+1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Create a new project.
 3. Navigate to **APIs & Services → Library**.
-4. Search for and enable the **Gmail API**.
+4. Enable the **Gmail API**.
 5. Configure the OAuth consent screen.
-6. If the application is in Testing mode, add your Gmail address under Test Users.
-7. Navigate to **APIs & Services → Credentials**.
-8. Select **Create Credentials → OAuth Client ID**.
-9. Choose **Desktop App** as the application type.
-10. Download the OAuth credentials JSON file.
-11. Rename the downloaded file to `credentials.json`.
-12. Place it in the project directory alongside `summarize.py`.
+6. Add your Gmail address as a Test User if using Testing mode.
+7. Navigate to **Credentials → Create Credentials → OAuth Client ID**.
+8. Select **Desktop App**.
+9. Download the JSON credentials file.
+10. Rename it to `credentials.json`.
+11. Place it alongside `summarize.py` in your project directory.
 
-On the first execution, a browser window will open for Google authentication. After successful authentication, the application automatically generates `token.json` for subsequent runs.
+On the first run, a browser window will open for Google OAuth authentication. After successful authentication, `token.json` will be generated automatically.
 
-### 6. Configure Telegram Bot (Optional)
-
-Telegram integration allows automatic delivery of generated summaries and Markdown reports.
+### 7. Configure Telegram Bot (Optional)
 
 **Step 1: Create a Telegram Bot**
 
 1. Open Telegram.
 2. Search for `@BotFather`.
-3. Start a conversation.
-4. Execute:
-
-```text
-/newbot
-```
-
-5. Follow the instructions and copy your Telegram Bot Token.
+3. Execute `/newbot`.
+4. Follow the instructions and copy your Bot Token.
 
 **Step 2: Obtain Your Chat ID**
 
 1. Open a conversation with your newly created bot.
 2. Send `/start`.
-3. Retrieve your numeric Chat ID using the Telegram Bot API:
+3. Retrieve your numeric Chat ID using:
 
 ```text
 https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates
 ```
 
-Alternatively, you can use `@userinfobot` to obtain your Chat ID.
+Alternatively, use `@userinfobot`.
 
 **Step 3: Configure Environment Variables**
 
@@ -261,22 +234,22 @@ $env:TELEGRAM_BOT_TOKEN = "your_bot_token_here"
 $env:TELEGRAM_CHAT_ID = "your_chat_id_here"
 ```
 
-For Windows Command Prompt:
+For Command Prompt:
 
 ```cmd
 set TELEGRAM_BOT_TOKEN=your_bot_token_here
 set TELEGRAM_CHAT_ID=your_chat_id_here
 ```
 
-If the Telegram environment variables are not configured, the application automatically skips Telegram delivery while continuing to save reports locally.
+If these environment variables are not configured, Telegram delivery will be skipped automatically. Reports will still be saved locally.
 
 ---
 
 ## ▶️ Running the Application
 
-Navigate to the project directory and execute the application.
+Navigate to your project directory and execute:
 
-**Windows PowerShell:**
+**PowerShell:**
 
 ```powershell
 py -u .\summarize.py
